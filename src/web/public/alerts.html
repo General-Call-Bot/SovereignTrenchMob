@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' ws: wss: https:; font-src 'self';">
+  <title>TrenchTech</title>
+  <link rel="stylesheet" href="alerts.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <div class="logo">
+          <img src="/images/trenchtech-logo.png" alt="TrenchTech" class="logo-image">
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="stat-card">
+          <span class="stat-label">Total Alerts</span>
+          <span class="stat-value" id="stat-total">0</span>
+        </div>
+        <div class="stat-card critical">
+          <span class="stat-label">Critical (85+)</span>
+          <span class="stat-value" id="stat-critical">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Average Score</span>
+          <span class="stat-value" id="stat-avg">0</span>
+        </div>
+        <div class="connection-status" id="connection-status">
+          <span class="status-indicator"></span>
+          <span class="status-text">Connecting...</span>
+        </div>
+        <div class="hotkey-hint-badge" onclick="toggleHelpModal()" title="Keyboard shortcuts">
+          <kbd>?</kbd>
+          <span>Hotkeys</span>
+        </div>
+        <button class="btn-wallet" id="wallet-btn" onclick="openWalletModal()">
+          💰 Wallet
+        </button>
+        <button class="btn-settings" id="settings-btn" onclick="openSettingsModal()">
+          ⚙️ Settings
+        </button>
+
+        <!-- Autonomous Trading Controls -->
+        <div class="autonomous-controls">
+          <label class="toggle-switch-auto" title="Enable autonomous trading">
+            <input type="checkbox" id="autonomous-toggle">
+            <span class="slider-auto"></span>
+          </label>
+          <span class="auto-label">Auto</span>
+          <select id="autonomous-mode" class="mode-select" disabled>
+            <option value="paper">Paper</option>
+            <option value="live">Live</option>
+            <option value="shadow">Shadow</option>
+          </select>
+          <span class="auto-status" id="auto-status">OFF</span>
+
+          <div class="position-size-control">
+            <span class="size-label">Size:</span>
+            <input type="range" id="position-size-slider" min="0.01" max="0.5" step="0.01" value="0.1">
+            <span class="size-value" id="position-size-value">0.10 SOL</span>
+          </div>
+
+          <div class="session-runtime">
+            <span class="runtime-icon">⏱️</span>
+            <span class="runtime-value" id="session-runtime">0m</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Learning Stats Box -->
+    <div class="learning-stats" id="learning-stats">
+      <div class="learning-stat">
+        <span class="learning-icon">📊</span>
+        <span class="learning-label">Win Rate:</span>
+        <span class="learning-value" id="learning-winrate">--</span>
+      </div>
+      <div class="learning-stat">
+        <span class="learning-icon">📈</span>
+        <span class="learning-label">Tracked:</span>
+        <span class="learning-value" id="learning-tracked">--</span>
+      </div>
+      <div class="learning-stat">
+        <span class="learning-icon">🎯</span>
+        <span class="learning-label">Best Signal:</span>
+        <span class="learning-value" id="learning-best">--</span>
+      </div>
+      <div class="learning-stat">
+        <span class="learning-icon">⚠️</span>
+        <span class="learning-label">Rug Rate:</span>
+        <span class="learning-value" id="learning-rugrate">--</span>
+      </div>
+    </div>
+
+    <!-- P/L Summary Panel -->
+    <div class="pnl-summary-panel" id="pnl-summary-panel">
+      <div class="pnl-summary-header">
+        <span class="pnl-title">💼 Session P/L</span>
+        <span class="pnl-total-value" id="session-pnl-total">0.0000 SOL</span>
+      </div>
+      <div class="pnl-details">
+        <div class="pnl-detail-item">
+          <span class="pnl-detail-label">Realized</span>
+          <span class="pnl-detail-value" id="session-realized">0.0000</span>
+        </div>
+        <div class="pnl-detail-item">
+          <span class="pnl-detail-label">Unrealized</span>
+          <span class="pnl-detail-value" id="session-unrealized">0.0000</span>
+        </div>
+        <div class="pnl-detail-item">
+          <span class="pnl-detail-label">Win Rate</span>
+          <span class="pnl-detail-value" id="session-winrate">0%</span>
+        </div>
+        <div class="pnl-detail-item">
+          <span class="pnl-detail-label">Trades</span>
+          <span class="pnl-detail-value" id="session-trades">0W/0L</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paper Portfolio Panel (Autonomous Trading) -->
+    <div class="paper-portfolio-panel" id="paper-portfolio-panel" style="display: none;">
+      <div class="paper-portfolio-header">
+        <span class="paper-title">Paper Trading</span>
+        <button class="btn-reset-paper" onclick="resetPaperPortfolio()" title="Reset paper portfolio">Reset</button>
+      </div>
+      <div class="paper-stats-row">
+        <div class="paper-stat">
+          <span class="paper-stat-label">Balance</span>
+          <span class="paper-stat-value" id="paper-balance">2.0000 SOL</span>
+        </div>
+        <div class="paper-stat">
+          <span class="paper-stat-label">P&L</span>
+          <span class="paper-stat-value" id="paper-pnl">+0.00%</span>
+        </div>
+        <div class="paper-stat">
+          <span class="paper-stat-label">Trades</span>
+          <span class="paper-stat-value" id="paper-trades">0</span>
+        </div>
+        <div class="paper-stat">
+          <span class="paper-stat-label">Win Rate</span>
+          <span class="paper-stat-value" id="paper-winrate">0%</span>
+        </div>
+      </div>
+      <div class="paper-positions-list" id="paper-positions-list">
+        <!-- Paper positions will be rendered here -->
+      </div>
+      <!-- Trade History Section -->
+      <div class="trade-history-section" id="trade-history-section">
+        <h4>Trade History</h4>
+        <div id="trade-history-list" class="trade-history-list">
+          <div class="no-trades">No trades yet</div>
+        </div>
+      </div>
+      <div class="graduation-section">
+        <span class="graduation-label">Graduation Progress:</span>
+        <div class="graduation-bar-container">
+          <div class="graduation-bar" id="graduation-bar" style="width: 0%;"></div>
+        </div>
+        <span class="graduation-percent" id="graduation-percent">0%</span>
+      </div>
+    </div>
+
+    <!-- Coaching Toast Container -->
+    <div class="coaching-toast-container" id="coaching-toast-container"></div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="filter-group">
+        <label>Minimum Score:</label>
+        <input type="range" id="score-filter" min="0" max="100" value="0" step="5">
+        <span id="score-filter-value">0</span>
+      </div>
+      <div class="sort-group">
+        <label>Sort By:</label>
+        <select id="sort-select">
+          <option value="score">Composite Score (Highest First)</option>
+          <option value="recent">Most Recent Activity</option>
+          <option value="signals">Signal Count</option>
+          <option value="positions">Active Positions First</option>
+        </select>
+      </div>
+      <button class="btn-sound" id="sound-toggle">🔊 Sound On</button>
+      <button class="btn-clear" id="clear-all">Clear All Alerts</button>
+    </div>
+
+    <!-- Main Content Grid -->
+    <div class="main-content">
+      <!-- Left: Active Positions Panel -->
+      <div class="positions-panel" id="positions-panel">
+        <div class="panel-header">
+          <h3>📊 Active Positions</h3>
+          <div class="position-stats">
+            <span class="pnl-total" id="pnl-total">$0.00</span>
+            <span class="position-count" id="position-count">0 positions</span>
+          </div>
+        </div>
+        <div class="positions-list" id="positions-list">
+          <div class="empty-positions" id="empty-positions">
+            <p>No active positions</p>
+            <p class="hint">Click "I'm In This" on an alert to track a position</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Alert Feed -->
+      <div class="alert-feed" id="alert-feed">
+      <!-- Token cards will be dynamically inserted here -->
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">🔍</div>
+        <h2>No Active Alerts</h2>
+        <p>Waiting for signals from token monitoring systems...</p>
+        <p class="hint">Alerts will appear here when price spikes, whale launches, volume surges, and other signals are detected.</p>
+      </div>
+    </div>
+
+      <!-- Right: AI Companion Chat -->
+      <div class="chat-panel" id="chat-panel">
+        <div class="panel-header">
+          <h3>🤖 AI Companion</h3>
+          <button class="btn-minimize" id="chat-minimize">−</button>
+        </div>
+        <div class="chat-messages" id="chat-messages">
+          <div class="chat-message bot">
+            <span class="message-text">Hey! I'm watching your positions. Ask me anything about your trades or opportunities!</span>
+          </div>
+        </div>
+        <div class="chat-input-container">
+          <input type="text" id="chat-input" placeholder="Ask about your positions..." />
+          <button class="btn-send" id="chat-send">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Token Card Template -->
+  <template id="token-card-template">
+    <div class="token-card" data-mint="">
+      <!-- Card Header -->
+      <div class="card-header">
+        <div class="token-info">
+          <h3 class="token-name"></h3>
+          <span class="token-symbol"></span>
+        </div>
+        <div class="composite-score">
+          <span class="score-value">0</span>
+          <span class="score-label">/100</span>
+          <span class="score-interpretation" title="">--</span>
+        </div>
+      </div>
+
+      <!-- Score Breakdown (Tiered) -->
+      <div class="score-breakdown" style="display: none;">
+        <div class="breakdown-row">
+          <span class="breakdown-label">Volume</span>
+          <div class="breakdown-bar"><div class="breakdown-fill" data-tier="volume" style="width: 0%"></div></div>
+          <span class="breakdown-value" data-tier="volume">0/20</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-label">Holders</span>
+          <div class="breakdown-bar"><div class="breakdown-fill" data-tier="holders" style="width: 0%"></div></div>
+          <span class="breakdown-value" data-tier="holders">0/20</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-label">Momentum</span>
+          <div class="breakdown-bar"><div class="breakdown-fill" data-tier="momentum" style="width: 0%"></div></div>
+          <span class="breakdown-value" data-tier="momentum">0/20</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-label">Safety</span>
+          <div class="breakdown-bar"><div class="breakdown-fill" data-tier="rugRisk" style="width: 0%"></div></div>
+          <span class="breakdown-value" data-tier="rugRisk">0/15</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-label">Whales</span>
+          <div class="breakdown-bar"><div class="breakdown-fill" data-tier="whale" style="width: 0%"></div></div>
+          <span class="breakdown-value" data-tier="whale">0/15</span>
+        </div>
+        <div class="breakdown-row">
+          <span class="breakdown-label">Creator</span>
+          <div class="breakdown-bar"><div class="breakdown-fill" data-tier="creator" style="width: 0%"></div></div>
+          <span class="breakdown-value" data-tier="creator">0/10</span>
+        </div>
+      </div>
+
+      <!-- Trading Intelligence -->
+      <div class="trading-intelligence">
+        <div class="intel-row">
+          <span class="intel-label">Rug Risk:</span>
+          <span class="intel-value rug-risk-value">--</span>
+          <span class="intel-detail rug-risk-detail"></span>
+        </div>
+        <div class="intel-row">
+          <span class="intel-label">Whale Risk:</span>
+          <span class="intel-value whale-risk-value">--</span>
+          <span class="intel-detail whale-risk-detail"></span>
+        </div>
+        <div class="intel-row">
+          <span class="intel-label">Volume:</span>
+          <span class="intel-value volume-pattern-value">--</span>
+          <span class="intel-detail volume-detail"></span>
+        </div>
+        <div class="intel-row">
+          <span class="intel-label">Creator:</span>
+          <span class="intel-detail creator-detail">--</span>
+        </div>
+        <div class="signal-box">
+          <span class="signal-action">--</span>
+          <span class="signal-reason">Loading intelligence...</span>
+        </div>
+      </div>
+
+      <!-- Early Buyers Analysis -->
+      <div class="early-buyers-section" style="display: none;">
+        <div class="early-buyers-header">
+          <h4>👥 Early Buyers (<span class="early-buyers-count">0</span>)</h4>
+          <span class="early-buyers-quality">Quality: <span class="quality-score">--</span></span>
+          <button class="btn-toggle-buyers" title="Toggle buyer list">▼</button>
+        </div>
+        <div class="early-buyers-summary">
+          <span class="badge-dev" title="Dev-associated wallets">🔴 <span class="dev-count">0</span> Dev</span>
+          <span class="badge-bot" title="Bot wallets">🤖 <span class="bot-count">0</span> Bot</span>
+          <span class="badge-organic" title="Organic buyers">✅ <span class="organic-count">0</span> Organic</span>
+          <span class="badge-holding" title="Holding positions">💎 <span class="holding-count">0</span> Holding</span>
+          <span class="badge-dumped" title="Dumped positions">💀 <span class="dumped-count">0</span> Dumped</span>
+        </div>
+        <div class="early-buyers-list" style="display: none;">
+          <!-- Individual buyer rows will be inserted here -->
+        </div>
+      </div>
+
+      <!-- Signals List -->
+      <div class="signals-section">
+        <h4>Active Signals (<span class="signal-count">0</span>)</h4>
+        <div class="signals-list">
+          <!-- Signals will be inserted here -->
+        </div>
+      </div>
+
+      <!-- Market Data -->
+      <div class="market-data">
+        <div class="data-row">
+          <div class="data-item">
+            <span class="data-label">Price</span>
+            <span class="data-value price-value">$0.00</span>
+          </div>
+          <div class="data-item">
+            <span class="data-label">Market Cap</span>
+            <span class="data-value mcap-value">0 SOL</span>
+          </div>
+          <div class="data-item">
+            <span class="data-label">Price Change</span>
+            <span class="data-value change-value">0%</span>
+          </div>
+        </div>
+        <div class="data-row">
+          <div class="data-item">
+            <span class="data-label">Holders</span>
+            <span class="data-value holders-value">0</span>
+          </div>
+          <div class="data-item">
+            <span class="data-label">Whales</span>
+            <span class="data-value whales-value">0</span>
+          </div>
+          <div class="data-item">
+            <span class="data-label">Velocity</span>
+            <span class="data-value velocity-value">0 tx/min</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Price Chart - DISABLED: Using external links (Photon, DexScreener) instead -->
+      <!-- Chart functionality may be revisited later with a better solution -->
+      <!--
+      <div class="chart-container" style="display: none;">
+        <div class="chart-header">
+          <span class="chart-title">📈 Price Chart</span>
+          <div class="chart-timeframe">
+            <button class="tf-btn active" data-tf="1" data-unit="s">1s</button>
+            <button class="tf-btn" data-tf="5" data-unit="s">5s</button>
+            <button class="tf-btn" data-tf="15" data-unit="s">15s</button>
+            <button class="tf-btn" data-tf="1" data-unit="m">1m</button>
+            <button class="tf-btn" data-tf="5" data-unit="m">5m</button>
+          </div>
+        </div>
+        <div class="chart-canvas"></div>
+      </div>
+      -->
+
+      <!-- Meta Trend -->
+      <div class="meta-trend">
+        <span class="meta-label">Meta Trend:</span>
+        <span class="meta-value">N/A</span>
+        <span class="meta-status">N/A</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="card-actions">
+        <button class="btn-action btn-buy" data-requires-wallet="true">💰 Buy</button>
+        <button class="btn-action btn-enter-position">🎯 Track Only</button>
+        <a href="#" class="btn-action btn-secondary btn-pump" target="_blank" rel="noopener">
+          🚀 Pump
+        </a>
+        <a href="#" class="btn-action btn-secondary btn-dexscreener" target="_blank" rel="noopener" title="View on DexScreener">
+          📊 DEX
+        </a>
+        <a href="#" class="btn-action btn-secondary btn-photon" target="_blank" rel="noopener" title="View on Photon">
+          ⚡ Photon
+        </a>
+        <button class="btn-action btn-rug" title="Mark as Rug (affects learning)">🚫 Rug</button>
+        <button class="btn-action btn-dismiss" title="Dismiss alert">✕</button>
+      </div>
+
+      <!-- Card Footer -->
+      <div class="card-footer">
+        <span class="last-update">Last update: <span class="update-time">Just now</span></span>
+      </div>
+    </div>
+  </template>
+
+  <!-- Position Card Template (Enhanced with Coaching) -->
+  <template id="position-card-template">
+    <div class="position-card" data-mint="" data-position-type="tracked">
+      <div class="position-header">
+        <span class="position-name"></span>
+        <span class="position-pnl"></span>
+        <!-- Position type indicator -->
+        <div class="position-type-badge">
+          <span class="badge-real">💰 REAL</span>
+          <span class="badge-tracked">👁️ TRACKED</span>
+          <span class="badge-paper">📄 PAPER</span>
+        </div>
+      </div>
+
+      <!-- P/L Details Row -->
+      <div class="pnl-row">
+        <div class="pnl-item">
+          <span class="pnl-label">Realized</span>
+          <span class="pnl-value realized-pnl">0.0000</span>
+        </div>
+        <div class="pnl-item">
+          <span class="pnl-label">Unrealized</span>
+          <span class="pnl-value unrealized-pnl">0.0000</span>
+        </div>
+        <div class="pnl-item initial-out-badge" style="display: none;">
+          <span class="badge-text">Initial Out</span>
+        </div>
+      </div>
+
+      <div class="position-stats">
+        <div class="stat-row">
+          <div class="stat">
+            <span class="stat-label">Entry</span>
+            <span class="stat-value entry-price"></span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Current</span>
+            <span class="stat-value current-price"></span>
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat">
+            <span class="stat-label">High</span>
+            <span class="stat-value high-price"></span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Drawdown</span>
+            <span class="stat-value drawdown-value"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="position-health">
+        <div class="health-item">
+          <span class="health-label">Velocity</span>
+          <span class="health-value velocity-value"></span>
+        </div>
+        <div class="health-item">
+          <span class="health-label">Holders</span>
+          <span class="health-value holders-value"></span>
+        </div>
+        <div class="health-item">
+          <span class="health-label">Hold Time</span>
+          <span class="health-value hold-time"></span>
+        </div>
+      </div>
+
+      <!-- Trailing Stop Section (Phase 4) -->
+      <div class="trailing-stop-section">
+        <div class="trailing-stop-header">
+          <span class="trailing-stop-label">📊 Trailing Stop</span>
+          <label class="trailing-stop-toggle">
+            <input type="checkbox" class="trail-enabled" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div class="trailing-stop-config" style="display: none;">
+          <div class="trail-setting">
+            <span class="trail-label">Activate at:</span>
+            <select class="trail-activation">
+              <option value="10">+10%</option>
+              <option value="20" selected>+20%</option>
+              <option value="30">+30%</option>
+              <option value="50">+50%</option>
+            </select>
+          </div>
+          <div class="trail-setting">
+            <span class="trail-label">Trail by:</span>
+            <select class="trail-percent">
+              <option value="5">5%</option>
+              <option value="10" selected>10%</option>
+              <option value="15">15%</option>
+              <option value="20">20%</option>
+            </select>
+          </div>
+          <div class="trail-setting">
+            <span class="trail-label">Mode:</span>
+            <select class="trail-mode">
+              <option value="MANUAL" selected>Manual (Alerts Only)</option>
+              <option value="AUTO">Auto (Execute Sells)</option>
+            </select>
+          </div>
+          <div class="trail-status">
+            <span class="trail-status-label">Status:</span>
+            <span class="trail-status-value">Not Active</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Exit Analysis Overlay -->
+      <div class="ai-exit-analysis" style="display: none;">
+        <div class="analysis-header">
+          <span class="analysis-title">📊 EXIT ANALYSIS</span>
+          <button class="analysis-refresh" title="Refresh">↻</button>
+        </div>
+        <div class="analysis-grid">
+          <div class="analysis-item">
+            <span class="analysis-label">Momentum</span>
+            <span class="analysis-value momentum-status">NEUTRAL</span>
+          </div>
+          <div class="analysis-item">
+            <span class="analysis-label">Recovery</span>
+            <span class="analysis-value recovery-prob">50%</span>
+          </div>
+          <div class="analysis-item recommendation-item">
+            <span class="analysis-label">AI Says</span>
+            <span class="analysis-value ai-recommendation">HOLD</span>
+            <span class="confidence-badge">50%</span>
+          </div>
+        </div>
+        <div class="analysis-reasoning">
+          <span class="reasoning-text">Analyzing position...</span>
+        </div>
+      </div>
+
+      <!-- Coaching Section -->
+      <div class="position-coaching">
+        <div class="coaching-suggestion" style="display: none;">
+          <span class="coaching-icon"></span>
+          <span class="coaching-message"></span>
+        </div>
+      </div>
+
+      <div class="position-alerts-container">
+        <div class="position-alerts" id="position-alerts-list">
+          <!-- Position-specific alerts -->
+        </div>
+      </div>
+
+      <div class="position-actions">
+        <!-- For REAL positions (bought through app) -->
+        <div class="real-position-actions" data-position-type="real">
+          <button class="btn-real-sell" data-percent="25">Sell 25%</button>
+          <button class="btn-real-sell" data-percent="50">Sell 50%</button>
+          <button class="btn-real-sell" data-percent="100">Sell All</button>
+        </div>
+        <!-- For TRACKED positions (manual tracking) -->
+        <div class="tracked-position-actions" data-position-type="tracked">
+          <button class="btn-partial-sell" data-percent="25">Log 25%</button>
+          <button class="btn-partial-sell" data-percent="50">Log 50%</button>
+          <button class="btn-exit-position">Log Exit</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Entry Position Modal -->
+  <div class="modal" id="entry-modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>🎯 Enter Position</h3>
+        <button class="modal-close" id="modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="token-preview" id="modal-token-preview">
+          <span class="preview-name" id="modal-token-name">Token Name</span>
+          <span class="preview-price" id="modal-token-price">$0.000000</span>
+        </div>
+        <div class="form-group">
+          <label>Entry Amount</label>
+          <div class="input-with-toggle">
+            <input type="number" id="entry-amount" placeholder="0.0" step="0.01" min="0.01" />
+            <div class="amount-type-toggle">
+              <button class="type-btn active" data-type="SOL">SOL</button>
+              <button class="type-btn" data-type="USD">USD</button>
+            </div>
+          </div>
+        </div>
+        <div class="quick-amounts">
+          <button class="quick-btn" data-amount="0.1">0.1 SOL</button>
+          <button class="quick-btn" data-amount="0.25">0.25 SOL</button>
+          <button class="quick-btn" data-amount="0.5">0.5 SOL</button>
+          <button class="quick-btn" data-amount="1">1 SOL</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" id="modal-cancel">Cancel</button>
+        <button class="btn-confirm" id="modal-confirm">Confirm Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wallet Modal (Phase 4) -->
+  <div class="modal" id="wallet-modal" style="display: none;">
+    <div class="modal-content wallet-modal-content">
+      <div class="modal-header">
+        <h3>💰 Trading Wallet</h3>
+        <button class="modal-close" onclick="closeWalletModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Wallet Status Section -->
+        <div class="wallet-status" id="wallet-status">
+          <div class="wallet-status-loading">Loading wallet status...</div>
+        </div>
+
+        <!-- No Wallet View -->
+        <div class="wallet-view" id="wallet-create-view" style="display: none;">
+          <p class="wallet-info">Create a trading wallet to enable auto-execution features. Your wallet is encrypted and stored locally.</p>
+          <div class="form-group">
+            <label>Password (min 8 characters)</label>
+            <input type="password" id="wallet-password-create" placeholder="Enter password" minlength="8" />
+          </div>
+          <div class="form-group">
+            <label>Confirm Password</label>
+            <input type="password" id="wallet-password-confirm" placeholder="Confirm password" />
+          </div>
+          <button class="btn-primary btn-full" onclick="createWallet()">Create Wallet</button>
+        </div>
+
+        <!-- Locked Wallet View -->
+        <div class="wallet-view" id="wallet-unlock-view" style="display: none;">
+          <p class="wallet-info">Wallet is locked. Enter password to unlock.</p>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="wallet-password-unlock" placeholder="Enter password" />
+          </div>
+          <button class="btn-primary btn-full" onclick="unlockWallet()">Unlock Wallet</button>
+        </div>
+
+        <!-- Unlocked Wallet View -->
+        <div class="wallet-view" id="wallet-unlocked-view" style="display: none;">
+          <div class="wallet-address-section">
+            <label>Wallet Address</label>
+            <div class="wallet-address-container">
+              <span class="wallet-address" id="wallet-address">Loading...</span>
+              <button class="btn-copy" onclick="copyWalletAddress()">📋</button>
+            </div>
+          </div>
+
+          <div class="wallet-balance-section">
+            <label>Balance</label>
+            <div class="wallet-balance">
+              <span class="balance-value" id="wallet-balance">0.0000 SOL</span>
+              <button class="btn-refresh" onclick="refreshWalletBalance()">🔄</button>
+            </div>
+          </div>
+
+          <div class="wallet-actions">
+            <button class="btn-secondary" onclick="showExportKeyView()">Export Private Key</button>
+            <button class="btn-warning" onclick="lockWallet()">Lock Wallet</button>
+          </div>
+
+          <div class="wallet-warning">
+            <strong>⚠️ Important:</strong> Send SOL to this address to fund auto-trading. You can export the private key to import into Phantom for manual withdrawals.
+          </div>
+        </div>
+
+        <!-- Export Key View -->
+        <div class="wallet-view" id="wallet-export-view" style="display: none;">
+          <p class="wallet-warning-text">⚠️ Warning: Your private key grants full access to your wallet. Never share it with anyone!</p>
+          <div class="form-group">
+            <label>Enter Password to Export</label>
+            <input type="password" id="wallet-password-export" placeholder="Enter password" />
+          </div>
+          <button class="btn-warning btn-full" onclick="exportPrivateKey()">Export Private Key</button>
+          <div class="private-key-display" id="private-key-display" style="display: none;">
+            <label>Private Key (Base58 - Phantom Compatible)</label>
+            <textarea id="private-key-value" readonly></textarea>
+            <button class="btn-copy" onclick="copyPrivateKey()">📋 Copy to Clipboard</button>
+          </div>
+          <button class="btn-secondary btn-full" onclick="hideExportKeyView()">Back</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Buy Confirmation Modal (Phase 5) -->
+  <div class="modal" id="buy-modal" style="display: none;">
+    <div class="modal-content buy-modal-content">
+      <div class="modal-header">
+        <h3>💰 Buy Token</h3>
+        <button class="modal-close" onclick="closeBuyModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="token-preview">
+          <span class="preview-name" id="buy-token-name">Token</span>
+          <span class="preview-price" id="buy-token-price">$0.00</span>
+        </div>
+
+        <!-- Wallet Status Check -->
+        <div class="wallet-check" id="buy-wallet-check">
+          <span class="wallet-status-indicator"></span>
+          <span class="wallet-status-text">Checking wallet...</span>
+        </div>
+
+        <!-- Amount Input -->
+        <div class="form-group">
+          <label>Amount (SOL)</label>
+          <input type="number" id="buy-amount" placeholder="0.1" step="0.01" min="0.01" />
+        </div>
+
+        <div class="quick-amounts">
+          <button class="quick-btn" data-amount="0.05">0.05</button>
+          <button class="quick-btn" data-amount="0.1">0.1</button>
+          <button class="quick-btn" data-amount="0.25">0.25</button>
+          <button class="quick-btn" data-amount="0.5">0.5</button>
+        </div>
+
+        <!-- Slippage Setting -->
+        <div class="form-group slippage-group">
+          <label>Slippage Tolerance</label>
+          <select id="buy-slippage">
+            <option value="100">1%</option>
+            <option value="200" selected>2%</option>
+            <option value="500">5%</option>
+            <option value="1000">10%</option>
+          </select>
+        </div>
+
+        <!-- Trade Info -->
+        <div class="quote-preview" id="quote-preview">
+          <div class="quote-row">
+            <span>Slippage:</span>
+            <span id="quote-slippage">2%</span>
+          </div>
+          <div class="quote-row">
+            <span>Route:</span>
+            <span id="quote-route">Jupiter/Raydium</span>
+          </div>
+        </div>
+
+        <!-- Warning for high price impact -->
+        <div class="buy-warning" id="buy-warning" style="display: none;">
+          ⚠️ High price impact - trade carefully
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" onclick="closeBuyModal()">Cancel</button>
+        <button class="btn-buy-execute" onclick="executeBuy()" disabled>Buy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sell Confirmation Modal (Phase 5) -->
+  <div class="modal" id="sell-modal" style="display: none;">
+    <div class="modal-content sell-modal-content">
+      <div class="modal-header">
+        <h3>💸 Sell Token</h3>
+        <button class="modal-close" onclick="closeSellModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="token-preview">
+          <span class="preview-name" id="sell-token-name">Token</span>
+          <span class="current-pnl" id="sell-current-pnl">+0%</span>
+        </div>
+
+        <div class="sell-amount-info">
+          <div class="info-row">
+            <span>Selling:</span>
+            <span id="sell-percent-display">50%</span>
+          </div>
+          <div class="info-row">
+            <span>Token amount:</span>
+            <span id="sell-token-amount">--</span>
+          </div>
+        </div>
+
+        <!-- Quote Preview -->
+        <div class="quote-preview" id="sell-quote-preview">
+          <div class="quote-row">
+            <span>Estimated SOL:</span>
+            <span id="sell-quote-sol">--</span>
+          </div>
+          <div class="quote-row">
+            <span>Price impact:</span>
+            <span id="sell-quote-impact">--</span>
+          </div>
+        </div>
+
+        <div class="form-group slippage-group">
+          <label>Slippage Tolerance</label>
+          <select id="sell-slippage">
+            <option value="100">1%</option>
+            <option value="200" selected>2%</option>
+            <option value="500">5%</option>
+            <option value="1500">15% (fast exit)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" onclick="closeSellModal()">Cancel</button>
+        <button class="btn-confirm-sell" onclick="executeSell()">Confirm Sell</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Phase 6) -->
+  <div class="modal" id="settings-modal" style="display: none;">
+    <div class="modal-content settings-modal-content">
+      <div class="modal-header">
+        <h3>⚙️ Settings</h3>
+        <button class="modal-close" onclick="closeSettingsModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Tabs -->
+        <div class="settings-tabs">
+          <button class="settings-tab active" data-tab="alerts">Alerts</button>
+          <button class="settings-tab" data-tab="signals">Signals</button>
+          <button class="settings-tab" data-tab="ai">AI Companion</button>
+          <button class="settings-tab" data-tab="notifications">Notifications</button>
+        </div>
+
+        <!-- Alerts Tab -->
+        <div class="settings-panel active" id="settings-alerts">
+          <div class="settings-section">
+            <h4>Score Thresholds</h4>
+            <div class="setting-row">
+              <label>Critical Alert (Flash)</label>
+              <div class="setting-input">
+                <input type="number" id="setting-critical-threshold" min="50" max="100" value="85">
+                <span class="setting-unit">/100</span>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label>High Priority</label>
+              <div class="setting-input">
+                <input type="number" id="setting-high-threshold" min="30" max="100" value="70">
+                <span class="setting-unit">/100</span>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label>Minimum Score to Display</label>
+              <div class="setting-input">
+                <input type="number" id="setting-min-display" min="0" max="100" value="0">
+                <span class="setting-unit">/100</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h4>Alert Decay</h4>
+            <div class="setting-row">
+              <label>Score Decay Half-Life</label>
+              <div class="setting-input">
+                <select id="setting-decay-halflife">
+                  <option value="60000">1 minute</option>
+                  <option value="120000">2 minutes</option>
+                  <option value="150000" selected>2.5 minutes</option>
+                  <option value="300000">5 minutes</option>
+                  <option value="600000">10 minutes</option>
+                </select>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label>Alert Expiry (TTL)</label>
+              <div class="setting-input">
+                <select id="setting-alert-ttl">
+                  <option value="300000">5 minutes</option>
+                  <option value="600000" selected>10 minutes</option>
+                  <option value="900000">15 minutes</option>
+                  <option value="1800000">30 minutes</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Signals Tab -->
+        <div class="settings-panel" id="settings-signals" style="display: none;">
+          <div class="settings-section">
+            <h4>Signal Weights</h4>
+            <p class="settings-hint">Adjust how much each signal type contributes to the composite score.</p>
+            <div class="signal-weights-list" id="signal-weights-list">
+              <!-- Populated dynamically -->
+              <div class="setting-row">
+                <label>Loading...</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Companion Tab -->
+        <div class="settings-panel" id="settings-ai" style="display: none;">
+          <div class="settings-section">
+            <h4>Proactive Insights</h4>
+            <div class="setting-row">
+              <label>Enable Proactive AI</label>
+              <div class="setting-input">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-ai-enabled" checked>
+                  <span class="toggle-slider-round"></span>
+                </label>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label>Insight Cooldown</label>
+              <div class="setting-input">
+                <select id="setting-ai-cooldown">
+                  <option value="60000">1 minute</option>
+                  <option value="120000">2 minutes</option>
+                  <option value="180000" selected>3 minutes</option>
+                  <option value="300000">5 minutes</option>
+                </select>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label>Min Score to Alert</label>
+              <div class="setting-input">
+                <input type="number" id="setting-ai-min-score" min="50" max="100" value="75">
+                <span class="setting-unit">/100</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Notifications Tab -->
+        <div class="settings-panel" id="settings-notifications" style="display: none;">
+          <div class="settings-section">
+            <h4>Alert Sounds</h4>
+            <div class="setting-row">
+              <label>Enable Sound</label>
+              <div class="setting-input">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-sound-enabled" checked>
+                  <span class="toggle-slider-round"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h4>Desktop Notifications</h4>
+            <div class="setting-row">
+              <label>Enable Desktop Alerts</label>
+              <div class="setting-input">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-desktop-enabled" checked>
+                  <span class="toggle-slider-round"></span>
+                </label>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label>Notification Cooldown</label>
+              <div class="setting-input">
+                <select id="setting-notification-cooldown">
+                  <option value="60000">1 minute</option>
+                  <option value="180000">3 minutes</option>
+                  <option value="300000" selected>5 minutes</option>
+                  <option value="600000">10 minutes</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dismissed Tokens Section -->
+        <div class="settings-section dismissed-section">
+          <h4>Dismissed Tokens <span class="dismissed-count" id="dismissed-count">(0)</span></h4>
+          <div class="dismissed-tokens-list" id="dismissed-tokens-list">
+            <p class="empty-dismissed">No dismissed tokens</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer settings-footer">
+        <button class="btn-reset-settings" onclick="resetSettings()">Reset to Defaults</button>
+        <button class="btn-cancel" onclick="closeSettingsModal()">Close</button>
+        <button class="btn-save-settings" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightweight Charts for price chart -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="js/candleAggregator.js"></script>
+  <script src="js/priceChart.js"></script>
+
+  <script src="hotkeys.js"></script>
+  <script src="alerts.js"></script>
+</body>
+</html>

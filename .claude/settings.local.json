@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run build:*)",
+      "Bash(node:*)",
+      "Bash(dir:*)",
+      "Bash(curl:*)",
+      "WebSearch",
+      "Bash(npm run dev:*)",
+      "Bash(npm run:*)",
+      "Bash(npm start)",
+      "Bash(timeout:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(taskkill:*)",
+      "Bash(ping:*)",
+      "Bash(nul)",
+      "Bash(ollama list:*)",
+      "Bash(find:*)",
+      "Bash(powershell -Command:*)",
+      "Bash(\"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_ctl.exe\" status:*)",
+      "Bash(del \"C:\\Program Files\\PostgreSQL\\18\\data\\postmaster.pid\")",
+      "WebFetch(domain:docs.raydium.io)",
+      "WebFetch(domain:dev.jup.ag)",
+      "Bash(cat:*)",
+      "Bash(npm install:*)",
+      "Bash(if not exist \"C:\\Users\\zenit\\projects\\pump-trend-analyzer\\src\\auth\" mkdir \"C:\\Users\\zenit\\projects\\pump-trend-analyzer\\src\\auth\")"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "pump-trend-analyzer",
+  "version": "1.0.0",
+  "description": "Real-time Pump.fun token trend analyzer with graduation tracking",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test-display": "node src/index.js --display-only",
+    "setup-db": "node src/database/schema.js",
+    "dashboard": "node src/analysis/dashboardDisplay.js",
+    "theme-report": "node src/analysis/show-theme-report.js"
+  },
+  "keywords": [
+    "pump.fun",
+    "solana",
+    "crypto",
+    "trend-analysis"
+  ],
+  "author": "Sovereign Prime",
+  "license": "MIT",
+  "dependencies": {
+    "@solana/web3.js": "^1.98.4",
+    "@xan105/nodert": "^2.0.2",
+    "axios": "^1.6.2",
+    "bcrypt": "^6.0.0",
+    "bs58": "^5.0.0",
+    "chalk": "^5.3.0",
+    "cli-table3": "^0.6.3",
+    "clipboardy": "^5.0.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "node-cron": "^3.0.3",
+    "node-notifier": "^10.0.1",
+    "pg": "^8.11.3",
+    "powertoast": "^3.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "ws": "^8.18.3"
+  }
+}

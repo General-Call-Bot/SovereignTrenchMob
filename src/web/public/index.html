@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pump.fun AI Trainer | Live Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Graduation Ticker -->
+  <div class="graduation-ticker" id="graduation-ticker">
+    <div class="ticker-content" id="ticker-content">
+      <span class="ticker-item">🎓 Waiting for graduations...</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-content">
+      <div class="logo">
+        <span class="logo-icon">🧠</span>
+        <h1>AI Theme Trainer</h1>
+      </div>
+      <div class="stats-bar">
+        <div class="stat">
+          <span class="stat-label">Connected</span>
+          <span class="stat-value" id="connection-status">●</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Trenching</span>
+          <span class="stat-value" id="trenching-timer">0h 0m</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Total Tokens</span>
+          <span class="stat-value" id="total-tokens">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Graduated</span>
+          <span class="stat-value" id="total-graduated">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Accuracy</span>
+          <span class="stat-value" id="accuracy">--</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <div class="container">
+    <!-- Left Column: Dual Feed System + Training -->
+    <div class="left-column">
+      <!-- Dual Token Feed Layout -->
+      <div class="dual-feed-container">
+        <!-- Feed 1: Fresh Launches -->
+        <section class="panel feed-panel">
+          <div class="panel-header">
+            <h2>🚀 Fresh Launches</h2>
+            <div class="feed-badge">All Tokens</div>
+          </div>
+          <div class="feed-controls">
+            <button id="pause-btn" class="btn btn-secondary btn-small">⏸ Pause</button>
+            <button id="clear-btn" class="btn btn-secondary btn-small">🗑 Clear</button>
+          </div>
+          <div id="token-feed" class="token-feed">
+            <div class="empty-state">
+              <div class="empty-icon">👀</div>
+              <p>Waiting for tokens to launch...</p>
+              <p class="empty-hint">All new tokens appear here</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Feed 2: Market Validated -->
+        <section class="panel feed-panel">
+          <div class="panel-header">
+            <h2>🔥 Market Validated</h2>
+            <div class="feed-badge validated-badge">60s Analysis</div>
+          </div>
+          <div class="feed-stats">
+            <span id="validated-count">0 tokens analyzed</span>
+          </div>
+          <div id="validated-feed" class="token-feed">
+            <div class="empty-state">
+              <div class="empty-icon">⏳</div>
+              <p>Waiting for market data...</p>
+              <p class="empty-hint">Tokens with 60s analysis appear here</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Training Stats -->
+      <section class="panel">
+        <div class="panel-header">
+          <h3>🎯 Recent Corrections</h3>
+        </div>
+        <div id="recent-corrections" class="corrections-list">
+          <p class="loading">No corrections yet</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Live Dashboard Table -->
+    <div class="right-column">
+      <!-- Meta Analysis Table -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>📊 Current Meta Analysis</h2>
+          <div class="meta-info">
+            <span id="meta-window">Last 60 minutes</span>
+          </div>
+        </div>
+
+        <div class="meta-table-container">
+          <table class="meta-table" id="meta-table">
+            <thead>
+              <tr>
+                <th>Theme</th>
+                <th>Launches</th>
+                <th>% Total</th>
+                <th>Grad</th>
+                <th>Grad Rate</th>
+                <th>Avg Time</th>
+              </tr>
+            </thead>
+            <tbody id="meta-table-body">
+              <tr>
+                <td colspan="6" class="loading">Loading data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Best Opportunity -->
+        <div class="opportunity-section" id="opportunity-section">
+          <div class="opportunity best" id="best-opportunity">
+            <span class="opportunity-label">🎯 BEST OPPORTUNITY:</span>
+            <span class="opportunity-value">--</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Theme Distribution Chart -->
+      <section class="panel">
+        <div class="panel-header">
+          <h3>📈 Theme Distribution</h3>
+        </div>
+        <div id="theme-chart" class="theme-chart">
+          <p class="loading">Loading...</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Chat Modal -->
+  <div id="chat-modal" class="modal">
+    <div class="modal-content chat-container">
+      <div class="chat-header">
+        <div>
+          <h3 id="chat-token-name">Training Chat</h3>
+          <span id="chat-token-theme" class="theme-badge-small"></span>
+        </div>
+        <button class="close-btn" onclick="closeChatModal()">✕</button>
+      </div>
+      
+      <div id="chat-messages" class="chat-messages">
+        <div class="chat-message ai-message">
+          <div class="message-avatar">🧠</div>
+          <div class="message-content">
+            <p>Hi! I'm ready to learn. Click on a token and let's discuss why I chose that theme!</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="chat-input-container">
+        <textarea 
+          id="chat-input" 
+          placeholder="Type your message... (e.g., 'Actually this is PEPE because...')"
+          rows="3"
+        ></textarea>
+        <button class="btn btn-primary" onclick="sendChatMessage()">
+          Send →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="websocket-monitor.js"></script>
+</body>
+</html>
