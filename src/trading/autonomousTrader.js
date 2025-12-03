@@ -1023,19 +1023,13 @@ class AutonomousTrader {
     const tpCooldownMs = 10000; // 10 second cooldown between TP triggers per token
     
     if (Date.now() - lastTpTime < tpCooldownMs) {
-      // Skip TP check if we just triggered one
+      // Skip check if we just triggered one
       return;
     }
     
-    for (const tp of this.decisionEngine.config.takeProfitLevels) {
-      const alreadyHit = (updatedPosition.takeProfitHits || []).includes(tp.percent);
-      if (!alreadyHit && pnl >= tp.percent) {
-        this.tpCooldowns.set(mint, Date.now()); // Set cooldown BEFORE executing
-        logSuccess(`💰 TP${tp.percent}: ${position.tokenName} at ${pnl.toFixed(1)}%`);
-        await this.executeInstantPartialSell(mint, tp, pnl);
-        return;
-      }
-    }
+    // NOTE: Exit logic (trailing stops, mercy kills, etc.) is now handled by warMode.checkImmediateExit()
+    // warMode emits events that trigger executeInstantExit() below
+    // No tiered partial sells - Grok strategy uses FULL exits only
 
     // 5. CONSECUTIVE SELLS TRACKING (rug pattern)
     // LOOSENED: Now requires 8 consecutive sells AND pnl below 0%

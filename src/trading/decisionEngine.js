@@ -28,17 +28,17 @@ class DecisionEngine {
       positionSizeSol: config.autonomous?.positionSizeSol || 0.5,
       maxPortfolioRisk: 0.3, // Max 30% of portfolio in any single position
 
-      // Exit rules - LOOSENED for pump.fun volatility
-      // These tokens swing 20-30% regularly, need room to breathe
-      stopLossPercent: config.autonomous?.stopLossPercent || -20,  // Loosened to -20%
-      takeProfitLevels: [
-        { percent: 50, sellPortion: 0.50, triggered: false },   // At +50%: Sell 50% (secure some profit)
-        { percent: 100, sellPortion: 0.50, triggered: false },  // At +100%: Sell another 50% of remaining
-        // Remaining 25% rides with trailing stop
-      ],
-      trailingStopActivation: config.autonomous?.trailingStopActivation || 40, // Enable after +40%
-      trailingStopDistance: config.autonomous?.trailingStopDistance || 20,      // 20% below high (was 15%)
-      maxHoldTimeMinutes: 45, // Extended from 30
+      // Exit rules - GROK STRATEGY
+      // Aggressive trailing stop with dynamic tightening, mercy kills, no partial sells
+      stopLossPercent: -13,  // Tightened from -20% (Grok recommendation)
+      
+      // NO TIERED TPs - warMode handles aggressive trailing stop
+      // Trail activates at +25%, tightens as profits grow
+      // Full exit only - no partial sells
+      
+      trailingStopActivation: 25,  // Activate trailing at +25%
+      trailingStopDistance: 15,    // 15% below peak (tightens dynamically in warMode)
+      maxHoldTimeMinutes: 30,
 
       // Risk filters
       maxRugRisk: 'MEDIUM',         // Skip if rug risk is HIGH or CRITICAL
@@ -85,10 +85,10 @@ class DecisionEngine {
       };
     }
 
-    // HARDCODED POSITION SIZE - 0.01 SOL for live trading validation
-    // Reduced from 0.05 to minimize losses while validating strategy
-    // TODO: Fix runtime config chain to properly read slider value
-    const positionSizeToUse = 0.01;
+    // POSITION SIZE - Grok recommended minimum 0.05 SOL, sweet spot 0.08 SOL
+    // At 0.08 SOL, fees are ~5% instead of 30% at 0.01 SOL
+    // IMPORTANT: User needs 0.25+ SOL in wallet for 3 trade attempts
+    const positionSizeToUse = 0.08;
 
     const decision = {
       action: 'SKIP',
@@ -97,7 +97,7 @@ class DecisionEngine {
       params: {
         size: positionSizeToUse,
         stopLoss: this.config.stopLossPercent,
-        takeProfit: this.config.takeProfitLevels.map(tp => tp.percent),
+        takeProfit: [25], // Trail activates at +25%
         urgency: 'LOW'
       }
     };
@@ -154,29 +154,32 @@ class DecisionEngine {
       return decision;
     }
 
-    // === MOMENTUM FILTERS (CRITICAL - Check BEFORE buying) ===
-    // NOTE: These rely on alertCard having priceChange10s/1m populated
-    // The momentumValidator in autonomousTrader does a FRESH check as backup
+    // === MOMENTUM FILTERS (LOOSENED for pump.fun volatility) ===
+    // These tokens swing 20-30% regularly - tight filters miss dip buys
+    // See "89 Coin" trade: blocked at -13% dip, ran 5x after
 
     // 7. Reject if price is actively crashing (last 10 seconds)
+    // LOOSENED: -5% → -25%
     const priceChange10s = alertCard.priceChange10s || 0;
-    if (priceChange10s < -5) {
-      decision.reasoning = `Price crashing: ${priceChange10s.toFixed(1)}% in 10s`;
+    if (priceChange10s < -25) {
+      decision.reasoning = `Price crashing hard: ${priceChange10s.toFixed(1)}% in 10s`;
       this.trackSkip(alertCard.mintAddress, 'price_crash_10s', decision.reasoning);
       return decision;
     }
 
     // 8. Reject if price dropped significantly in last minute
+    // LOOSENED: -15% → -50%
     const priceChange1m = alertCard.priceChange1m || alertCard.priceChange || 0;
-    if (priceChange1m < -15) {
-      decision.reasoning = `Price dumping: ${priceChange1m.toFixed(1)}% in 1m`;
+    if (priceChange1m < -50) {
+      decision.reasoning = `Price dumping hard: ${priceChange1m.toFixed(1)}% in 1m`;
       this.trackSkip(alertCard.mintAddress, 'price_dump_1m', decision.reasoning);
       return decision;
     }
 
     // 9. Reject if already down significantly from high (falling knife)
+    // LOOSENED: -40% → -60%
     const priceChangeFromHigh = alertCard.priceChangeFromHigh || 0;
-    if (priceChangeFromHigh < -40) {
+    if (priceChangeFromHigh < -60) {
       decision.reasoning = `Down ${Math.abs(priceChangeFromHigh).toFixed(0)}% from high - likely rugging`;
       this.trackSkip(alertCard.mintAddress, 'falling_knife', decision.reasoning);
       return decision;
@@ -359,9 +362,8 @@ class DecisionEngine {
       decision.action = 'BUY';
       decision.confidence = Math.min(100, adjustedScore);
 
-      // HARDCODED: Use fixed 0.01 SOL position size for live trading validation
-      // This overrides any score-based sizing
-      decision.params.size = 0.01;
+      // Position size already set at top of function (0.08 SOL - Grok recommendation)
+      // DO NOT override here - the earlier positionSizeToUse is correct
       
       // Set urgency based on score (for logging only, doesn't affect size)
       if (adjustedScore >= 90) {

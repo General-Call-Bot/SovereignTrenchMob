@@ -1319,11 +1319,19 @@ class UserPositionTracker {
   }
 
   /**
-   * Get position by mint address
+   * Get position by mint address (formatted copy for display)
    */
   getPosition(mintAddress) {
     const position = this.activePositions.get(mintAddress);
     return position ? this.formatPositionForBroadcast(position) : null;
+  }
+
+  /**
+   * Get RAW position by mint address (actual object reference for mutations)
+   * Use this when you need to UPDATE the position (like takeProfitHits)
+   */
+  getRawPosition(mintAddress) {
+    return this.activePositions.get(mintAddress) || null;
   }
 
   /**

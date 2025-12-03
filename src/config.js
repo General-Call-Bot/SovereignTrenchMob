@@ -78,8 +78,17 @@ export default {
     pollInterval: parseInt(process.env.API_POLL_INTERVAL) || 15000, // 15 seconds
     
     // Helius RPC API (requires HELIUS_API_KEY in .env)
+    // Rebate system: Add rebate-address to earn 50% of MEV your trades create
     helius: {
-      rpcUrl: process.env.HELIUS_RPC_URL || (process.env.HELIUS_API_KEY ? `https://mainnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}` : ''),
+      rpcUrl: (() => {
+        const baseUrl = process.env.HELIUS_RPC_URL || 
+          (process.env.HELIUS_API_KEY ? `https://mainnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}` : '');
+        const rebateAddress = process.env.REBATE_WALLET_ADDRESS;
+        if (baseUrl && rebateAddress) {
+          return `${baseUrl}&rebate-address=${rebateAddress}`;
+        }
+        return baseUrl;
+      })(),
       apiKey: process.env.HELIUS_API_KEY || ''
     },
 

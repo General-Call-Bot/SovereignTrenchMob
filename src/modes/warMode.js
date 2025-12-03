@@ -472,95 +472,127 @@ class WarMode extends EventEmitter {
 
   /**
    * Check if we should exit IMMEDIATELY based on this trade
-   * This is the fast path - runs on EVERY trade
+   * GROK STRATEGY: Aggressive trailing + mercy kill + dynamic tightening
    */
   checkImmediateExit(trade) {
     if (!this.active || !this.position) return;
 
     const pos = this.position;
     const pnl = pos.pnlPercent;
+    const now = Date.now();
+    const holdTimeSeconds = (now - pos.entryTime) / 1000;
 
-    // === EMERGENCY EXITS (instant, no confirmation needed) ===
-    // LOOSENED for pump.fun volatility - these tokens swing wildly
-
-    // 1. CRASH VELOCITY: Price dropping - exit at -20% (LOOSENED from -10%)
-    if (pnl <= -20) {
-      console.log(`🚨 EMERGENCY EXIT: Crash at ${pnl.toFixed(1)}% - exiting NOW`);
-      this.triggerEmergencyExit('crash_velocity', `P&L dropped to ${pnl.toFixed(1)}%`);
+    // === 1. HARD STOP LOSS: -13% (tightened from -20%) ===
+    if (pnl <= -13) {
+      console.log(`🛑 STOP LOSS: ${pnl.toFixed(1)}% - exiting NOW`);
+      this.triggerEmergencyExit('stop_loss', `Hard stop at ${pnl.toFixed(1)}%`);
       return;
     }
 
-    // 2. WHALE DUMP: Single sell > 5 SOL while we're in significant drawdown (LOOSENED from 2 SOL + any drawdown)
+    // === 2. 90-SECOND MERCY KILL ===
+    // If not profitable at 90s, token is dead - exit immediately
+    if (holdTimeSeconds >= 90) {
+      if (pnl <= 0) {
+        console.log(`⏱️ MERCY KILL: ${pnl.toFixed(1)}% at 90s - token is dead`);
+        this.triggerEmergencyExit('mercy_kill_90s', `Flat/red at 90s: ${pnl.toFixed(1)}%`);
+        return;
+      }
+      if (pnl <= 5) {
+        console.log(`⏱️ MERCY KILL: Only +${pnl.toFixed(1)}% at 90s - likely dead cat bounce`);
+        this.triggerEmergencyExit('mercy_kill_90s', `Weak +${pnl.toFixed(1)}% at 90s`);
+        return;
+      }
+      // 3-minute extended mercy kill: if not +20%, exit
+      if (holdTimeSeconds >= 180 && pnl < 20) {
+        console.log(`⏱️ MERCY KILL: Only +${pnl.toFixed(1)}% at 3min - no moon`);
+        this.triggerEmergencyExit('mercy_kill_3min', `Still only +${pnl.toFixed(1)}% at 3min`);
+        return;
+      }
+    }
+
+    // === 3. WHALE DUMP DURING DRAWDOWN ===
     if (trade.type === 'sell' && trade.solAmount > 5 && pos.highestPnl > 10 && pnl < pos.highestPnl * 0.5) {
-      console.log(`🚨 EMERGENCY EXIT: Whale dump detected (${trade.solAmount.toFixed(2)} SOL) during major drawdown`);
+      console.log(`🐋 WHALE DUMP: ${trade.solAmount.toFixed(2)} SOL during drawdown - exiting`);
       this.triggerEmergencyExit('whale_dump', `${trade.solAmount.toFixed(2)} SOL dump`);
       return;
     }
 
-    // 3. RAPID CONSECUTIVE SELLS: 10+ sells in a row (LOOSENED from 3)
-    if (pos.consecutiveSells >= 10) {
-      console.log(`🚨 EMERGENCY EXIT: ${pos.consecutiveSells} consecutive sells - rug pattern`);
+    // === 4. CONSECUTIVE SELLS (rug pattern) ===
+    if (pos.consecutiveSells >= 8) {
+      console.log(`🚨 RUG PATTERN: ${pos.consecutiveSells} consecutive sells`);
       this.triggerEmergencyExit('consecutive_sells', `${pos.consecutiveSells} sells in a row`);
       return;
     }
 
-    // 4. DRAWDOWN FROM PEAK: Was up 30%+, now lost 50% of gains (LOOSENED)
-    if (pos.highestPnl >= 30 && pnl < pos.highestPnl * 0.5) {
-      console.log(`🚨 EXIT: Drawdown protection - was +${pos.highestPnl.toFixed(1)}%, now +${pnl.toFixed(1)}%`);
-      this.triggerEmergencyExit('drawdown_protection', `Lost 50%+ of peak gains`);
-      return;
+    // === 5. AGGRESSIVE TRAILING STOP WITH DYNAMIC TIGHTENING ===
+    // Initialize trailing state
+    if (!pos.trailingActivated) pos.trailingActivated = false;
+    if (!pos.trailDistance) pos.trailDistance = 0.15; // 15% default
+
+    // Activate trailing at +25%
+    if (pnl >= 25 && !pos.trailingActivated) {
+      pos.trailingActivated = true;
+      pos.trailDistance = 0.15; // 15% trail
+      console.log(`📈 TRAILING ACTIVATED at +${pnl.toFixed(1)}% (15% trail)`);
     }
 
-    // 5. GIVING BACK ALL GAINS: Was up 25%+, now negative (LOOSENED from 15%/0%)
-    if (pos.highestPnl >= 25 && pnl <= -5) {
-      console.log(`🚨 EXIT: Gave back ALL gains - was +${pos.highestPnl.toFixed(1)}%, now ${pnl.toFixed(1)}%`);
-      this.triggerEmergencyExit('gains_evaporated', `Gave back all gains from +${pos.highestPnl.toFixed(1)}%`);
-      return;
+    // Dynamic trail tightening (Grok's recommendation)
+    if (pos.trailingActivated) {
+      // Tighten trail as profits grow
+      if (pnl >= 300) {
+        pos.trailDistance = 0.06; // 6% at +300%
+      } else if (pnl >= 200) {
+        pos.trailDistance = 0.06; // 6% at +200%
+      } else if (pnl >= 150) {
+        pos.trailDistance = 0.08; // 8% at +150%
+      } else if (pnl >= 100) {
+        pos.trailDistance = 0.08; // 8% at +100%
+      } else if (pnl >= 50) {
+        pos.trailDistance = 0.10; // 10% at +50%
+      }
+
+      // Calculate trail price (% below highest price)
+      const trailTrigger = pos.highestPnl * (1 - pos.trailDistance);
+      
+      // Check if we've dropped below trail
+      if (pnl <= trailTrigger && pos.highestPnl > 25) {
+        const gaveBack = pos.highestPnl - pnl;
+        console.log(`📉 TRAILING STOP HIT: Peak +${pos.highestPnl.toFixed(1)}%, now +${pnl.toFixed(1)}% (gave back ${gaveBack.toFixed(1)}%)`);
+        this.triggerEmergencyExit('trailing_stop', `Trail hit: peak +${pos.highestPnl.toFixed(1)}%, exit +${pnl.toFixed(1)}%`);
+        return;
+      }
     }
 
-    // === TAKE PROFIT CHECKS ===
-
-    // 7. HIT TARGET: +50% or more - take profits
-    if (pnl >= 50 && !pos.coached.at50) {
-      console.log(`💰 TAKE PROFIT: Hit +${pnl.toFixed(1)}% - securing gains`);
-      pos.coached.at50 = true;
-      this.triggerTakeProfit('target_hit', `Hit +${pnl.toFixed(1)}%`);
-      return;
-    }
-
-    // === VELOCITY FADE / BOREDOM EXIT ===
-    // If we're in profit but trading activity has died, take profits before others notice
-    const now = Date.now();
-    const holdTimeMs = now - pos.entryTime;
-    const holdTimeMinutes = holdTimeMs / 60000;
-    
-    // Only check after holding for at least 2 minutes
-    if (holdTimeMinutes >= 2 && pnl >= 15) {
-      // Calculate recent trade velocity (trades in last 60 seconds)
-      const recentTrades = pos.trades.filter(t => (now - t.timestamp) < 60000);
+    // === 6. VELOCITY FADE / BOREDOM EXIT ===
+    // DISABLED - Was causing premature exits during healthy consolidations
+    // Trailing stop handles profit protection, mercy kill handles dead tokens
+    // See Grem trade analysis: velocity fade exited at +50%, token went to +550%
+    /*
+    if (holdTimeSeconds >= 30 && pnl >= 10) {
+      const recentTrades = pos.trades?.filter(t => (now - t.timestamp) < 30000) || [];
       const recentTradeCount = recentTrades.length;
       
-      // Calculate velocity from first minute of hold (baseline)
-      const firstMinuteTrades = pos.trades.filter(t => 
-        (t.timestamp - pos.entryTime) < 60000
-      );
-      const baselineVelocity = firstMinuteTrades.length;
+      const firstWindowTrades = pos.trades?.filter(t => 
+        (t.timestamp - pos.entryTime) < 30000
+      ) || [];
+      const baselineVelocity = firstWindowTrades.length;
       
-      // If current velocity dropped to less than 25% of baseline, momentum is dying
-      if (baselineVelocity >= 4 && recentTradeCount <= Math.max(1, baselineVelocity * 0.25)) {
-        console.log(`😴 BOREDOM EXIT: Velocity faded from ${baselineVelocity} to ${recentTradeCount} trades/min while up +${pnl.toFixed(1)}%`);
-        this.triggerTakeProfit('velocity_fade', `Momentum died (${baselineVelocity}→${recentTradeCount} trades/min) at +${pnl.toFixed(1)}%`);
+      // Velocity dropped to <25% of baseline
+      if (baselineVelocity >= 3 && recentTradeCount <= Math.max(1, baselineVelocity * 0.25)) {
+        console.log(`😴 BOREDOM EXIT: Velocity ${baselineVelocity}→${recentTradeCount} at +${pnl.toFixed(1)}%`);
+        this.triggerEmergencyExit('velocity_fade', `Momentum died at +${pnl.toFixed(1)}%`);
         return;
       }
       
-      // Also exit if NO trades in last 30 seconds while up decent amount
-      const veryRecentTrades = pos.trades.filter(t => (now - t.timestamp) < 30000);
-      if (veryRecentTrades.length === 0 && pnl >= 20 && holdTimeMinutes >= 3) {
-        console.log(`😴 BOREDOM EXIT: No trades in 30s while up +${pnl.toFixed(1)}%`);
-        this.triggerTakeProfit('stagnant', `No activity for 30s at +${pnl.toFixed(1)}%`);
+      // No trades in 15s while up
+      const veryRecentTrades = pos.trades?.filter(t => (now - t.timestamp) < 15000) || [];
+      if (veryRecentTrades.length === 0 && pnl >= 15 && holdTimeSeconds >= 45) {
+        console.log(`😴 BOREDOM EXIT: Dead for 15s at +${pnl.toFixed(1)}%`);
+        this.triggerEmergencyExit('stagnant', `No activity at +${pnl.toFixed(1)}%`);
         return;
       }
     }
+    */
   }
 
   /**

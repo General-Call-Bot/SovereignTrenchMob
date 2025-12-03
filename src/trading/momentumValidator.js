@@ -27,25 +27,32 @@ class MomentumValidator {
     // mintAddress -> [{timestamp, price, marketCap}]
     this.priceSnapshots = new Map();
     
-    // Config - these thresholds are HARD STOPS
+    // Config - LOOSENED for pump.fun volatility
+    // These tokens swing 20-30% regularly - tight thresholds miss perfect dip buys
+    // See "89 Coin" trade: blocked at -13% 10s dip, then ran 5x
     this.config = {
       // If price dropped more than this in 10s, BLOCK BUY
-      maxDrop10s: -8,   // -8% in 10 seconds = definite dump
+      // LOOSENED: -8% → -25% (pump.fun dips 15%+ are normal shakeouts)
+      maxDrop10s: -25,
       
-      // If price dropped more than this in 30s, BLOCK BUY  
-      maxDrop30s: -15,  // -15% in 30 seconds = crash in progress
+      // If price dropped more than this in 30s, BLOCK BUY
+      // LOOSENED: -15% → -35%
+      maxDrop30s: -35,
       
       // If price dropped more than this in 1min, BLOCK BUY
-      maxDrop1m: -25,   // -25% in 1 minute = rug or hard dump
+      // LOOSENED: -25% → -50%
+      maxDrop1m: -50,
       
       // If price is down more than this from detected high, BLOCK BUY
-      maxDropFromHigh: -35, // -35% from high = falling knife
+      // LOOSENED: -35% → -60%
+      maxDropFromHigh: -60,
       
       // Minimum holder count to consider (below = too risky)
       minHolders: 8,
       
       // If buy/sell ratio is below this, BLOCK BUY
-      minBuySellRatio: 0.4,
+      // LOOSENED: 0.4 → 0.2 (temporary heavy selling often precedes pumps)
+      minBuySellRatio: 0.2,
       
       // How old can cached price be before we MUST refresh (ms)
       maxPriceAge: 5000, // 5 seconds
